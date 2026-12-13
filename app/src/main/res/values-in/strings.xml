@@ -25,6 +25,7 @@
     <string name="settings">Pengaturan</string>
     <string name="render_scale_title">Skala render</string>
     <string name="render_scale_value">Resolusi: %1$d%%</string>
+    <string name="render_scale_canvas">Canvas game: %1$s px</string>
     <string name="render_scale_hint">Nilai lebih rendah membuat gameplay lebih mulus, tetapi gambar kurang tajam. Berlaku saat slider dilepas.</string>
     <string name="reset">Reset</string>
     <string name="done">Selesai</string>

@@ -25,6 +25,7 @@
     <string name="settings">设置</string>
     <string name="render_scale_title">渲染比例</string>
     <string name="render_scale_value">分辨率：%1$d%%</string>
+    <string name="render_scale_canvas">游戏画布：%1$s 像素</string>
     <string name="render_scale_hint">数值越低，游戏越流畅，但画面越模糊。松开滑块后生效。</string>
     <string name="reset">重置</string>
     <string name="done">完成</string>

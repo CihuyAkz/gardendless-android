@@ -24,6 +24,7 @@
     <string name="settings">Settings</string>
     <string name="render_scale_title">Render scale</string>
     <string name="render_scale_value">Resolution: %1$d%%</string>
+    <string name="render_scale_canvas">Game canvas: %1$s px</string>
     <string name="render_scale_hint">Lower values make gameplay smoother but the picture less sharp. Applies when you release the slider.</string>
     <string name="reset">Reset</string>
     <string name="done">Done</string>

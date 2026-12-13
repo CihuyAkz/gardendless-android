@@ -80,6 +80,7 @@ class GameActivity : AppCompatActivity() {
      */
     private val injectedPageJs: String by lazy {
         listOf(
+            readAsset(RENDER_SCALE_ASSET),
             readAsset(TAURI_POLYFILL_ASSET),
             readAsset(SHIM_ASSET)
                 ?.let { "window.__gdForceJsModding=$FORCE_JS_MODDING;\n$it" }
@@ -177,6 +178,7 @@ class GameActivity : AppCompatActivity() {
         const val TAG = "Gardendless"
         const val TAURI_POLYFILL_ASSET = "tauri-polyfill.js"
         const val SHIM_ASSET = "gdnext-shim.js"
+        const val RENDER_SCALE_ASSET = "render-scale.js"
         const val GP_NEXT_DIR_NAME = "gp-next"
 
         /** 内置游戏包与其解压根目录 */
@@ -227,8 +229,6 @@ class GameActivity : AppCompatActivity() {
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT
                     )
                 )
-                // 在加载游戏前就应用已保存的渲染比例，避免页面先以原生分辨率启动再被缩放
-                renderScale = savedRenderScalePercent() / 100f
             }
 
             // 将容器设置为 Content View
@@ -432,7 +432,7 @@ class GameActivity : AppCompatActivity() {
                     val html = response.data?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                         ?: return response
                     Log.e(TAG, "[inject] index.html len=${html.length} injectedLen=${injectedPageJs.length}")
-                    val injected = injectIntoHead(html, "<script>\n$injectedPageJs\n</script>")
+                    val injected = injectIntoHead(html, "<script>\nwindow.__gdRenderScale=${savedRenderScalePercent() / 100f};\n$injectedPageJs\n</script>")
                     return WebResourceResponse(
                         response.mimeType ?: "text/html", "UTF-8", injected.byteInputStream()
                     )
@@ -883,7 +883,9 @@ class GameActivity : AppCompatActivity() {
     private fun applyRenderScale(percent: Int) {
         val p = percent.coerceIn(RENDER_SCALE_MIN, RENDER_SCALE_MAX)
         prefs.edit().putInt(PREF_RENDER_SCALE, p).apply()
-        if (::aspectContainer.isInitialized) aspectContainer.renderScale = p / 100f
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.__gdSetRenderScale && window.__gdSetRenderScale(${p / 100f})", null)
+        }
     }
 
     /**
@@ -900,6 +902,17 @@ class GameActivity : AppCompatActivity() {
             textSize = 18f
             text = getString(R.string.render_scale_value, savedRenderScalePercent())
         }
+        // 显示游戏画布的实际像素尺寸，便于确认设置已生效
+        val canvasText = TextView(this).apply { textSize = 13f }
+        fun refreshCanvasSize() {
+            webView.postDelayed({
+                webView.evaluateJavascript(
+                    "(function(){var c=document.getElementById('GameCanvas');return c?c.width+' x '+c.height:'-'})()"
+                ) { result -> canvasText.text = getString(R.string.render_scale_canvas, result.trim('"')) }
+            }, 500)
+        }
+        refreshCanvasSize()
+
         val slider = Slider(this).apply {
             valueFrom = RENDER_SCALE_MIN.toFloat()
             valueTo = RENDER_SCALE_MAX.toFloat()
@@ -912,6 +925,7 @@ class GameActivity : AppCompatActivity() {
                 override fun onStartTrackingTouch(slider: Slider) {}
                 override fun onStopTrackingTouch(slider: Slider) {
                     applyRenderScale(slider.value.toInt())
+                    refreshCanvasSize()
                 }
             })
         }
@@ -926,6 +940,7 @@ class GameActivity : AppCompatActivity() {
             setPadding(pad, pad / 2, pad, 0)
             addView(valueText)
             addView(slider)
+            addView(canvasText)
             addView(hintText)
         }
 

@@ -21,6 +21,22 @@ Gardendless 在一些场景需要使用鼠标滚轮和右键。你可以用双�
 
 Gardendless requires a mouse wheel and right-click in certain scenarios. You can use a two-finger swipe to simulate the mouse wheel, and a two-finger tap to simulate a right-click. The midpoint between your two fingers represents the cursor's position.
 
+### 渲染比例 / Render scale / Skala render
+
+按返回键，在弹出的对话框中点「设置」，即可拖动滑块降低渲染分辨率（50%–100%）：数值越低越流畅，但画面越模糊。
+
+Press Back, then tap **Settings** in the dialog to lower the render resolution (50%–100%) with a slider: lower is smoother but blurrier. Applied when you release the slider and remembered across launches.
+
+Tekan Back, lalu ketuk **Pengaturan** pada dialog untuk menurunkan resolusi render (50%–100%) dengan slider: makin rendah makin mulus tetapi gambar makin buram. Berlaku saat slider dilepas dan diingat antar sesi.
+
+### Full / Lite
+
+GitHub Actions → *Build APK* → pilihan `variant`:
+
+- `full`：原始 PNG 贴图 / original PNG textures (~1.2 GB).
+- `lite`：由 Full 转换为 WebP（`tools/make_lite.py`），约 400 MB，不依赖 ASTC，所有设备可用 / converted from Full to WebP, ~400 MB, no ASTC dependency, works on all devices / dikonversi dari Full ke WebP, tidak butuh ASTC.
+- `lite-astc`：上游原版 Lite（仅 ASTC 贴图，设备不支持 ASTC 时无法显示）/ the upstream Lite (ASTC-only textures; fails to render on devices without ASTC support).
+
 ---
 
 ### 下载 / Download

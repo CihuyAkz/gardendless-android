@@ -30,7 +30,9 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.*
 import android.webkit.WebChromeClient.CustomViewCallback
+import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -38,6 +40,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewAssetLoader.InternalStoragePathHandler
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.Slider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
@@ -186,6 +189,12 @@ class GameActivity : AppCompatActivity() {
         /** 指纹取样长度：首尾各取一段，避免每次启动完整读取 180MB+ 的压缩包 */
         const val FINGERPRINT_SAMPLE_BYTES = 64 * 1024
 
+        /** 渲染比例（百分比）的持久化键与取值范围；100 为原生分辨率 */
+        const val PREF_RENDER_SCALE = "render_scale_percent"
+        const val RENDER_SCALE_MIN = 50
+        const val RENDER_SCALE_MAX = 100
+        const val RENDER_SCALE_STEP = 5
+
         /**
          * 是否在启动时自动启用 gp-next 的 JS Modding 开关。
          *
@@ -214,10 +223,12 @@ class GameActivity : AppCompatActivity() {
                 addView(
                     webView,
                     android.widget.FrameLayout.LayoutParams(
-                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { gravity = android.view.Gravity.CENTER }
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                    )
                 )
+                // 在加载游戏前就应用已保存的渲染比例，避免页面先以原生分辨率启动再被缩放
+                renderScale = savedRenderScalePercent() / 100f
             }
 
             // 将容器设置为 Content View
@@ -856,6 +867,76 @@ class GameActivity : AppCompatActivity() {
             .setMessage(R.string.exit_confirm)
             .setPositiveButton(R.string.yes) { _, _ -> finish() }
             .setNegativeButton(R.string.no, null)
+            // 游戏全屏沉浸、没有原生菜单，设置入口放在返回键弹出的对话框里
+            .setNeutralButton(R.string.settings) { _, _ -> showRenderScaleDialog() }
+            .show()
+    }
+
+    /** 读取已保存的渲染比例（百分比），并规整到合法范围与步长 */
+    private fun savedRenderScalePercent(): Int {
+        val raw = prefs.getInt(PREF_RENDER_SCALE, RENDER_SCALE_MAX)
+            .coerceIn(RENDER_SCALE_MIN, RENDER_SCALE_MAX)
+        return RENDER_SCALE_MIN + (raw - RENDER_SCALE_MIN) / RENDER_SCALE_STEP * RENDER_SCALE_STEP
+    }
+
+    /** 保存并立即应用渲染比例 */
+    private fun applyRenderScale(percent: Int) {
+        val p = percent.coerceIn(RENDER_SCALE_MIN, RENDER_SCALE_MAX)
+        prefs.edit().putInt(PREF_RENDER_SCALE, p).apply()
+        if (::aspectContainer.isInitialized) aspectContainer.renderScale = p / 100f
+    }
+
+    /**
+     * 渲染比例滑块。比例越低，游戏以越少的像素渲染再放大，更流畅但更模糊。
+     *
+     * 拖动过程中只更新文字；松手时才应用，避免连续改变视口大小触发游戏反复重排。
+     * 对话框关闭时再应用一次，覆盖键盘或无障碍方式调节（不触发触摸回调）的情况。
+     */
+    private fun showRenderScaleDialog() {
+        val density = resources.displayMetrics.density
+        val pad = (24 * density).toInt()
+
+        val valueText = TextView(this).apply {
+            textSize = 18f
+            text = getString(R.string.render_scale_value, savedRenderScalePercent())
+        }
+        val slider = Slider(this).apply {
+            valueFrom = RENDER_SCALE_MIN.toFloat()
+            valueTo = RENDER_SCALE_MAX.toFloat()
+            stepSize = RENDER_SCALE_STEP.toFloat()
+            value = savedRenderScalePercent().toFloat()
+            addOnChangeListener { _, v, _ ->
+                valueText.text = getString(R.string.render_scale_value, v.toInt())
+            }
+            addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+                override fun onStartTrackingTouch(slider: Slider) {}
+                override fun onStopTrackingTouch(slider: Slider) {
+                    applyRenderScale(slider.value.toInt())
+                }
+            })
+        }
+        val hintText = TextView(this).apply {
+            textSize = 13f
+            alpha = 0.7f
+            setText(R.string.render_scale_hint)
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad, pad / 2, pad, 0)
+            addView(valueText)
+            addView(slider)
+            addView(hintText)
+        }
+
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.render_scale_title)
+            .setView(content)
+            .setPositiveButton(R.string.done, null)
+            .setNeutralButton(R.string.reset) { _, _ ->
+                slider.value = RENDER_SCALE_MAX.toFloat()
+            }
+            .setOnDismissListener { applyRenderScale(slider.value.toInt()) }
             .show()
     }
 }

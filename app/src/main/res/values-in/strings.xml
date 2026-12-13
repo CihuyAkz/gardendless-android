@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gardendless</string>
+    <string name="unzipping">Mengekstrak file…</string>
+    <string name="extract_failed">Gagal mengekstrak file game. Silakan mulai ulang aplikasi.</string>
+    <string name="export_done">Berhasil diekspor</string>
+    <string name="export_failed">Ekspor gagal</string>
+
+    <!-- Documents Provider -->
+    <string name="documents_root_title">Gardendless</string>
+    <string name="documents_root_summary">File game</string>
+    <string name="documents_gpnext_root_title">GP-Next</string>
+    <string name="documents_gpnext_root_summary">Datapack dan mod JS</string>
+    <string name="documents_open_failed">Tidak ada aplikasi pengelola file</string>
+    <string name="documents_error_delete_root">Folder game itu sendiri tidak dapat dihapus</string>
+    <string name="documents_error_target_exists">File dengan nama itu sudah ada</string>
+    <string name="documents_error_rename_failed">Gagal mengganti nama</string>
+    <string name="exit_confirm">Keluar dari game?</string>
+    <string name="yes">Keluar</string>
+    <string name="no">Kembali</string>
+    <string name="hint">Peringatan</string>
+    <string name="description">Ini adalah port tidak resmi. Info selengkapnya: https://github.com/Cateners/gardendless-android</string>
+
+    <!-- Render scale / settings -->
+    <string name="settings">Pengaturan</string>
+    <string name="render_scale_title">Skala render</string>
+    <string name="render_scale_value">Resolusi: %1$d%%</string>
+    <string name="render_scale_hint">Nilai lebih rendah membuat gameplay lebih mulus, tetapi gambar kurang tajam. Berlaku saat slider dilepas.</string>
+    <string name="reset">Reset</string>
+    <string name="done">Selesai</string>
+</resources>

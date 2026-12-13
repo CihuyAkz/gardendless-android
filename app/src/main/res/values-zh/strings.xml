@@ -20,4 +20,12 @@
     <string name="no">点错了</string>
     <string name="hint">提示</string>
     <string name="description">这不是官方版本。关于此移植的更多信息，见 https://github.com/Cateners/gardendless-android</string>
+
+    <!-- Render scale / settings -->
+    <string name="settings">设置</string>
+    <string name="render_scale_title">渲染比例</string>
+    <string name="render_scale_value">分辨率：%1$d%%</string>
+    <string name="render_scale_hint">数值越低，游戏越流畅，但画面越模糊。松开滑块后生效。</string>
+    <string name="reset">重置</string>
+    <string name="done">完成</string>
 </resources>

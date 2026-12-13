@@ -171,7 +171,6 @@ class GameActivity : AppCompatActivity() {
     private var fullscreenCallback: CustomViewCallback? = null
 
     private companion object {
-        const val PREF_FULLSCREEN = "webview_fullscreen"
         const val TAG = "Gardendless"
         const val TAURI_POLYFILL_ASSET = "tauri-polyfill.js"
         const val SHIM_ASSET = "gdnext-shim.js"
@@ -208,11 +207,9 @@ class GameActivity : AppCompatActivity() {
         fun setupWebview() {
             webView = MouseGameWebView(this)
 
-            // 黑底容器，负责 16:10 ~ 17:9 的比例适配与全屏切换
+            // 黑底容器，WebView 始终铺满（不限制宽高比，支持 19:9 / 20:9 / 21:9 及更宽）
             aspectContainer = AspectRatioFrameLayout(this).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
-                // 沿用上次退出时的全屏状态，避免先小后大的尺寸跳变
-                fullscreen = prefs.getBoolean(PREF_FULLSCREEN, false)
                 // 设置 WebView 居中显示
                 addView(
                     webView,
@@ -267,17 +264,15 @@ class GameActivity : AppCompatActivity() {
             webView.addJavascriptInterface(object {
                 @JavascriptInterface
                 fun setFullscreen(value: Boolean) {
-                    webView.post { setWebviewFullscreen(value) }
+                    // 画面已固定为始终铺满，游戏的全屏切换无需任何处理
                 }
 
                 /**
                  * 供 `plugin:window|is_fullscreen` 查询真实状态。
-                 * WebView 对非 video 元素不会进入 DOM 全屏，document.fullscreenElement 恒为 null，
-                 * 若沿用它游戏会永远认为自己不在全屏，从而只发进入、不发退出。
+                 * 画面始终铺满整个屏幕，因此恒为 true。
                  */
                 @JavascriptInterface
-                fun isFullscreen(): Boolean =
-                    if (::aspectContainer.isInitialized) aspectContainer.fullscreen else false
+                fun isFullscreen(): Boolean = true
 
                 @JavascriptInterface
                 fun setExportName(name: String) {
@@ -477,7 +472,6 @@ class GameActivity : AppCompatActivity() {
                         return
                     }
                     fullscreenCallback = callback
-                    setWebviewFullscreen(true)
                 }
 
                 // 网页调用 document.exitFullscreen() 时触发
@@ -486,7 +480,6 @@ class GameActivity : AppCompatActivity() {
                     // 必须回调 onCustomViewHidden，否则 WebView 内部会一直停留在全屏状态
                     callback.onCustomViewHidden()
                     fullscreenCallback = null
-                    setWebviewFullscreen(false)
                 }
             }
 
@@ -843,14 +836,6 @@ class GameActivity : AppCompatActivity() {
             Log.w(TAG, "无法打开 gp-next 数据目录", e)
             Toast.makeText(this, R.string.documents_open_failed, Toast.LENGTH_SHORT).show()
         }
-    }
-
-    /**
-     * 切换 WebView 满屏 / 比例适配，并持久化该状态供下次启动沿用。
-     */
-    private fun setWebviewFullscreen(enabled: Boolean) {
-        aspectContainer.fullscreen = enabled
-        prefs.edit().putBoolean(PREF_FULLSCREEN, enabled).apply()
     }
 
     private fun setupBackNavigation() {

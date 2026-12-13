@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       variant:
-        description: "Game package: full (high quality, ~1.2 GB) or lite (~440 MB)"
+        description: "Game package: full (PNG, ~1.2 GB) | lite (WebP, ~400 MB, jalan di semua perangkat) | lite-astc (Lite upstream, butuh GPU/WebView dengan ASTC)"
         type: choice
         default: full
         options:
           - full
           - lite
+          - lite-astc
   push:
     branches: [main, master]
 
@@ -34,12 +35,34 @@ jobs:
 
       - name: Download game package from upstream release
         run: |
+          set -euo pipefail
           VARIANT="${{ github.event.inputs.variant || 'full' }}"
-          if [ "$VARIANT" = "lite" ]; then NAME="pvzge-lite-${UPSTREAM_TAG#v}.apk"; else NAME="pvzge-${UPSTREAM_TAG#v}.apk"; fi
+          VER="${UPSTREAM_TAG#v}"
+          # full dan lite memakai paket Full; lite-astc memakai APK Lite upstream apa adanya
+          if [ "$VARIANT" = "lite-astc" ]; then NAME="pvzge-lite-${VER}.apk"; else NAME="pvzge-${VER}.apk"; fi
+          # lite: zip Full disimpan sementara di luar assets lalu dikonversi pada langkah berikut
+          if [ "$VARIANT" = "lite" ]; then DEST="$RUNNER_TEMP/game"; else DEST="app/src/main/assets"; fi
+          mkdir -p "$DEST"
           curl -fL --retry 3 -o upstream.apk \
             "https://github.com/Cateners/gardendless-android/releases/download/${UPSTREAM_TAG}/${NAME}"
-          unzip -o -j upstream.apk 'assets/pvzge_web-master.zip' -d app/src/main/assets
+          unzip -o -j upstream.apk 'assets/pvzge_web-master.zip' -d "$DEST"
           rm -f upstream.apk
+          ls -lh "$DEST"
+
+      # Lite sendiri: atlas PNG -> WebP. Tidak memakai ASTC upstream karena paket itu
+      # tidak punya PNG cadangan sehingga gagal render di perangkat tanpa dukungan ASTC.
+      - uses: actions/setup-python@v5
+        if: ${{ (github.event.inputs.variant || 'full') == 'lite' }}
+        with:
+          python-version: "3.12"
+
+      - name: Build Lite package (PNG to WebP)
+        if: ${{ (github.event.inputs.variant || 'full') == 'lite' }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pillow
+          python3 tools/make_lite.py "$RUNNER_TEMP/game/pvzge_web-master.zip" app/src/main/assets/pvzge_web-master.zip
+          rm -rf "$RUNNER_TEMP/game"
           ls -lh app/src/main/assets
 
       - name: Build release APK

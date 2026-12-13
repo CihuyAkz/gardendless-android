@@ -1,4 +1,3 @@
-
 name: Patch Executor
 
 on:
@@ -21,6 +20,11 @@ concurrency:
   group: patch-executor
   cancel-in-progress: false
 
+env:
+  # true hanya jika secret PATCH_TOKEN (PAT dengan scope "repo" + "workflow") sudah dibuat.
+  # GITHUB_TOKEN bawaan DITOLAK GitHub saat push yang mengubah .github/workflows/*.
+  HAS_PAT: ${{ secrets.PATCH_TOKEN != '' }}
+
 jobs:
   apply-patch:
     name: Apply Code Patch
@@ -28,9 +32,10 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          token: ${{ secrets.PATCH_TOKEN || github.token }}
 
       - name: Configure Git
         run: |
@@ -74,19 +79,37 @@ jobs:
           if not patch_bytes.strip():
               raise SystemExit("Patch is empty.")
 
+          # Patch wajib diakhiri newline, kalau tidak git apply melapor "corrupt patch"
+          if not patch_bytes.endswith(b"\n"):
+              patch_bytes += b"\n"
+
           target = Path(os.environ["RUNNER_TEMP"]) / "input.patch"
           target.write_bytes(patch_bytes)
 
           print(f"Patch loaded: {len(patch_bytes)} bytes")
           PY
 
+      - name: Check Workflow File Changes
+        run: |
+          if grep -qE '^diff --git a/\.github/workflows/' "$RUNNER_TEMP/input.patch"; then
+            if [ "$HAS_PAT" = "true" ]; then
+              echo "Patch menyentuh .github/workflows/ -> push memakai PATCH_TOKEN."
+            else
+              echo "::warning::Patch menyentuh .github/workflows/ tetapi secret PATCH_TOKEN belum ada. Bagian workflow DILEWATI (GITHUB_TOKEN tidak boleh mengubah workflow). Buat PAT (scope repo + workflow) dan simpan sebagai secret PATCH_TOKEN untuk mengaktifkannya."
+            fi
+          fi
+
       - name: Validate Patch
         run: |
-          git apply --check "$RUNNER_TEMP/input.patch"
+          EXCLUDE=()
+          if [ "$HAS_PAT" != "true" ]; then EXCLUDE=(--exclude='.github/workflows/*'); fi
+          git apply "${EXCLUDE[@]}" --check "$RUNNER_TEMP/input.patch"
 
       - name: Apply Patch
         run: |
-          git apply "$RUNNER_TEMP/input.patch"
+          EXCLUDE=()
+          if [ "$HAS_PAT" != "true" ]; then EXCLUDE=(--exclude='.github/workflows/*'); fi
+          git apply "${EXCLUDE[@]}" "$RUNNER_TEMP/input.patch"
 
       - name: Check Changes
         run: |
@@ -108,7 +131,15 @@ jobs:
             exit 1
           fi
 
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          # Coba beberapa kali kalau branch sempat berubah (mis. push dari build lain)
+          for i in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" \
+              && git push origin "HEAD:${GITHUB_REF_NAME}" \
+              && exit 0
+            echo "Push attempt $i failed, retrying..."
+            sleep 3
+          done
+          exit 1
 
       - name: Success
         run: |
